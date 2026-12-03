@@ -124,3 +124,19 @@ def test_proxy_login_requires_csrf_not_backend_host(web):
     body += '&csrf=' + server.csrf
     assert fetch(server, '/login', 'POST', body, auth=False, Origin='https://public.example')[0] == 303
     assert fetch(server, '/add', 'POST', 'url=https://example.com', Origin='https://public.example')[0] == 200
+
+
+def test_batch_form_and_results(web):
+    server, _ = web
+    assert 'textarea name="urls"' in fetch(server, '/dialog?kind=batch')[2]
+    def call(operation, payload=None):
+        assert operation == 'batch.add'
+        assert payload['start_paused'] is True
+        return {'tasks': [{'id': 'one'}], 'duplicates': 1,
+                'errors': [{'line': 2, 'url': '<bad>', 'error': '<invalid>'}]}
+    server.call = call
+    status, headers, html = fetch(server, '/batch', 'POST', 'urls=https://example.org&paused=on')
+    assert status == 200
+    assert headers['HX-Trigger'] == 'queueChanged'
+    assert 'Queued 1 downloads' in html
+    assert '&lt;bad&gt;' in html and '<invalid>' not in html

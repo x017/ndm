@@ -31,7 +31,7 @@ PROXY_SCHEME_ALIASES = {"sockcs5": "socks5"}
 # Bump when the daemon's settings schema or local IPC payload contract changes
 # so the desktop can replace an out-of-date background daemon instead of sending
 # it fields it cannot accept.
-SETTINGS_SCHEMA_VERSION = 11
+SETTINGS_SCHEMA_VERSION = 12
 COOKIE_BROWSERS = ("none", "firefox", "chrome", "chromium", "brave", "edge", "vivaldi", "opera", "safari")
 MEDIA_EXTENSIONS = {
     ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".mp3", ".m4a", ".wav",
@@ -419,3 +419,17 @@ class BrowserGrab(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(min_length=1, max_length=8192)
     kind: str = Field(default="", pattern="^(youtube|spotify)?$")
+
+
+class BatchDownload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    urls: str = Field(min_length=1, max_length=60000)
+    start_paused: bool = False
+
+    @field_validator("urls")
+    @classmethod
+    def bounded_lines(cls, value: str) -> str:
+        lines = [line.strip() for line in value.splitlines() if line.strip()]
+        if not lines or len(lines) > 100:
+            raise ValueError("Enter between 1 and 100 URLs, one per line.")
+        return value

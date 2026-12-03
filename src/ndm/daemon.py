@@ -29,6 +29,7 @@ from .ipc import endpoint, listener, request
 from .media import inspect_media
 from .models import (
     SETTINGS_SCHEMA_VERSION,
+    BatchDownload,
     BrowserGrab,
     BrowserOffer,
     CaptureRequest,
@@ -186,6 +187,8 @@ class NativeDaemon:
             result["daemon"]["code_fingerprint"] = code_fingerprint()
             result["daemon"]["log_path"] = str(log_path(self.data_dir))
             return result
+        if operation == "batch.add":
+            return self.manager.add_batch(**BatchDownload.model_validate(payload).model_dump())
         if operation == "add":
             return self.manager.add(**NewDownload.model_validate(payload).model_dump())
         if operation == "capture":

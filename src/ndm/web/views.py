@@ -31,6 +31,7 @@ def page(csrf):
 <header><strong class="brand">↧ <span>NDM</span></strong><nav>File <span>Downloads</span> View <span>Tools</span> Help</nav>
 <button @click="dark=!dark;localStorage.setItem('ndm-dark',dark)" title="Toggle theme">◐</button><span class="web-label">WEB</span></header>
 <div class="toolbar"><button hx-get="/dialog?kind=add" hx-target="#dialog" @click="modal=true">＋ Add URL</button>
+<button hx-get="/dialog?kind=batch" hx-target="#dialog" @click="modal=true">＋ Batch URLs</button>
 <button hx-get="/dialog?kind=spotify" hx-target="#dialog" @click="modal=true">♫ Spotify</button>
 <button hx-get="/dialog?kind=grab" hx-target="#dialog" @click="modal=true">♧ Grabber</button><i></i>
 <button hx-post="/action" :hx-vals="JSON.stringify({id:selected,action:'resume'})" hx-target="#notice" :disabled="!selected">▷ Resume</button>
@@ -69,6 +70,8 @@ def select(label, name, values, current):
 
 
 def dialog(kind, state):
+    if kind == 'batch':
+        return '<h2>Batch downloads</h2><form hx-post="/batch" hx-target="#batch-result"><label>Direct download URLs (one per line, up to 100)<textarea name="urls" rows="10" maxlength="60000" required></textarea></label><label class="check"><input type="checkbox" name="paused"> Add without starting</label><p class="muted">Duplicate lines are skipped. Use Spotify for albums and playlists.</p><div id="batch-result" role="status"></div><div class="form-actions"><span class="htmx-indicator">Queuing…</span><button class="primary">Queue downloads</button></div></form>'
     if kind == 'settings':
         s = state['settings']
         tabs = {'Connection': field('Simultaneous downloads', 'max_concurrent', s['max_concurrent'], 'number') + field('Connections per download', 'connections', s['connections'], 'number') + field('Speed limit (bytes/sec, 0 = unlimited)', 'speed_limit', s['speed_limit'], 'number') + select('Engine running', 'engine_running', ['true','false'], str(s['engine_running']).lower()),

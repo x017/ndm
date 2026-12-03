@@ -233,6 +233,19 @@ Both interfaces control the same queue when using the same data directory.
 The web queue refreshes every two seconds. Download paths and cookie stores
 belong to the **machine running NDM**, not the device viewing the web page.
 
+## Batch downloads
+
+In the desktop, open **File → Batch URLs…**. In the web UI, click **Batch URLs**
+on the toolbar. Paste up to 100 direct HTTP(S) download URLs, one per line,
+and optionally choose **Add to queue without starting**.
+
+NDM skips blank and duplicate lines, queues valid entries, and reports errors
+for each rejected line. Successful entries are removed from the input so you can
+correct and retry only failures. Downloads use the normal concurrency limit;
+this is not a separate engine. Use the Spotify workflow for Spotify links.
+After upgrading, restart an already-running daemon before using the new command
+(`ndm stop`, then reopen NDM).
+
 ## Command-line usage
 
 All examples use `uv run`; after a pip installation, use `ndm` directly.
