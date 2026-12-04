@@ -1,13 +1,36 @@
+<div align="center">
+
 # NDM
 
-**A persistent download manager with a native desktop app and a lightweight web interface.**
+### Your downloads. One engine. Native desktop or web.
 
-NDM combines resumable HTTP downloads, yt-dlp media extraction, and spotDL music
-matching in a shared background engine. Use the Nexa UI desktop app locally or
-manage the same queue from the HTMX and Alpine.js web frontend. Downloads continue
-when you close either interface.
+A persistent download manager built with **Python · Nexa UI · HTMX · Alpine.js**
 
-[Quick start](#quick-start) · [Web UI](#web-ui) · [Browser integration](#browser-integration) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[Screenshots](#screenshots) · [Install](#installation) · [Quick start](#quick-start) · [Web UI](#web-ui) · [Batch downloads](#batch-downloads) · [YouTube maintenance](#keeping-youtube-downloads-working) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+---
+
+NDM brings direct downloads, media extraction, and music matching into one shared
+queue. Start a transfer from the desktop, manage it from your browser, and let
+the background engine finish the work after you close either interface.
+
+> **Choose your interface:** a native IDM-style desktop, a lightweight browser UI,
+> or command-line controls. All use the same local daemon and persistent state.
+
+## Screenshots
+
+Real Nexa UI renders with sample queue data and example URLs. Progress and file
+names are illustrative; these screenshots do not represent live transfers.
+
+### Desktop download manager
+
+![NDM desktop with category sidebar, download queue, progress bars, and transfer controls](docs/screenshots/desktop.png)
+
+### Batch downloads
+
+![NDM batch-download dialog with multiline URL input and an option to queue without starting](docs/screenshots/batch-downloads.png)
 
 ## Features
 
@@ -45,6 +68,65 @@ The web frontend does not need a desktop window. Native platform integrations
 and browser-cookie access depend on the operating system and local environment.
 Windows and macOS integrations should be verified on the target platform.
 
+## Installation
+
+### 1. Install system requirements
+
+<details>
+<summary><strong>Arch Linux / Manjaro / EndeavourOS</strong></summary>
+
+```bash
+sudo pacman -S --needed git python python-pip ffmpeg deno
+# Optional tray integration:
+sudo pacman -S --needed python-gobject python-cairo libayatana-appindicator
+```
+
+Use a Python version supported by NDM (3.11–3.15). A rolling-release upgrade may
+require recreating Python environments and reinstalling the application.
+
+</details>
+
+<details>
+<summary><strong>Debian / Ubuntu</strong></summary>
+
+```bash
+sudo apt update
+sudo apt install git python3-venv ffmpeg
+# Optional tray integration:
+sudo apt install python3-gi python3-gi-cairo \
+  libayatana-appindicator3-1 gir1.2-ayatanaappindicator3-0.1
+```
+
+Install a supported Deno release using its official installation instructions;
+it may not be available in your distribution's default repositories. Check
+`python3 --version` before running the installer.
+
+</details>
+
+<details>
+<summary><strong>Other Linux distributions, macOS, and Windows</strong></summary>
+
+Install Python 3.11–3.15, Git, FFmpeg, and a supported Deno runtime using the
+appropriate package manager. Use the source-checkout instructions below.
+The guided/system-wide installation scripts are Linux-only. Tray and native
+platform integrations require verification on your target desktop.
+
+</details>
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if you want
+to run from source. No Node.js installation is needed for the web frontend.
+
+### 2. Choose an installation method
+
+| Method | Best for | Start here |
+| --- | --- | --- |
+| Source checkout with uv | Development and convenient dependency updates | [Quick start](#quick-start) |
+| Interactive setup | Guided user/system installation and startup choices | [Guided setup](#guided-setup-linux) |
+| System-wide installation | Shared application binaries, separate per-user data | [System-wide installation](#system-wide-installation-linux) |
+
+Do not run the desktop, tray, or web frontend as root. Only the system-wide
+installation step requires administrator privileges.
+
 ## Quick start
 
 ```bash
@@ -72,8 +154,9 @@ python -m pip install -e .
 ndm desktop
 ```
 
-> Use the branch containing the features you need. If your checkout predates the
-> web frontend, update that branch before running `ndm web`.
+> Source commands (`uv run ndm`) and installed commands (`ndm`) can use different
+> Python environments. Update the environment you actually launch; updating one
+> does not update the other.
 
 ## Guided setup (Linux)
 
@@ -232,6 +315,19 @@ Both interfaces control the same queue when using the same data directory.
 
 The web queue refreshes every two seconds. Download paths and cookie stores
 belong to the **machine running NDM**, not the device viewing the web page.
+
+## Batch downloads
+
+In the desktop, open **File → Batch URLs…**. In the web UI, click **Batch URLs**
+on the toolbar. Paste up to 100 direct HTTP(S) download URLs, one per line,
+and optionally choose **Add to queue without starting**.
+
+NDM skips blank and duplicate lines, queues valid entries, and reports errors
+for each rejected line. Successful entries are removed from the input so you can
+correct and retry only failures. Downloads use the normal concurrency limit;
+this is not a separate engine. Use the Spotify workflow for Spotify links.
+After upgrading, restart an already-running daemon before using the new command
+(`ndm stop`, then reopen NDM).
 
 ## Command-line usage
 
@@ -407,6 +503,107 @@ API credentials, when needed, can be supplied through `SPOTIPY_CLIENT_ID` and
   operating-system access controls.
 - Downloaded content is not guaranteed safe. NDM is not a malware scanner.
 
+## Keeping YouTube downloads working
+
+YouTube changes its player and access requirements frequently. NDM relies on
+**yt-dlp**, its **EJS challenge solver**, and a supported JavaScript runtime such
+as **Deno**. FFmpeg handles conversion and merging; it does not solve YouTube
+challenges. Upstream changes cannot be prevented entirely, but the following
+routine reduces avoidable failures.
+
+### Update the environment you actually use
+
+Close NDM windows and quit the tray first. If a user service is enabled, stop it
+before maintenance (`systemctl --user stop ndm.service` on Linux). Then stop any
+remaining daemon with the matching command: `uv run ndm stop` for source use,
+or `ndm stop` for an installed copy. A running daemon keeps old packages loaded.
+
+**Source checkout (uv):**
+
+```bash
+# Review/stash local changes before pulling updates.
+git pull --ff-only
+uv lock --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs
+uv sync                         # Add --extra tray if you use the tray
+uv run ndm
+```
+
+`uv sync` alone installs the versions already recorded in `uv.lock`; it does not
+request the newest extractor. `uv lock --upgrade-package` deliberately updates
+those lockfile entries within the project's dependency constraints. If uv reports
+that an update is outside those constraints, check for a newer NDM release rather
+than forcing incompatible dependencies.
+
+**Per-user install created by the setup wizard:**
+
+```bash
+~/.local/share/ndm-app/bin/python -m pip install --upgrade 'yt-dlp[default]'
+ndm
+```
+
+**System-wide install:**
+
+```bash
+sudo /opt/ndm/bin/python -m pip install --upgrade 'yt-dlp[default]'
+ndm
+```
+
+The pip commands update the installed extractor and its default solver dependency;
+they do not update the checkout's lockfile. Check pip's compatibility output and
+run the format check below. To upgrade NDM itself, update your checkout and follow
+the installer instructions; application installers currently refuse to overwrite
+an existing environment. Re-enable your service afterward if you stopped it.
+
+Keep Deno current through the method used to install it. On Arch-based systems,
+use a full supported system upgrade rather than a partial upgrade:
+
+```bash
+sudo pacman -Syu
+```
+
+### Recognize a challenge-solver failure
+
+Errors like these can mean that the extractor could not obtain playable URLs,
+not that the video lacks the quality you selected:
+
+```text
+Error solving n challenge
+TypeError: a.addOnDisposeCallback is not a function
+n challenge solving failed
+Only images are available for download
+Requested format is not available
+```
+
+The `sb0`–`sb3` / `mhtml` formats are storyboard images, **not video downloads**.
+Changing quality, installing FFmpeg again, or repeatedly retrying the same task
+will not repair a broken JavaScript challenge solver. Updating yt-dlp/EJS resolved
+this specific failure in a reported NDM session; future failures may have other
+causes.
+
+### Verify before retrying in the app
+
+For a source checkout, inspect formats without downloading the video:
+
+```bash
+uv run python -m yt_dlp --verbose --list-formats 'YOUTUBE_URL'
+# Only if you intentionally need your signed-in browser session:
+uv run python -m yt_dlp --verbose --cookies-from-browser firefox \
+  --list-formats 'YOUTUBE_URL'
+```
+
+For installed copies, replace `uv run python` with
+`~/.local/share/ndm-app/bin/python` or `/opt/ndm/bin/python`. Use the exact same
+URL and cookie choice as the app. These standalone checks do not read NDM's proxy
+settings; different network configuration can produce different results. Never
+post a proxy password or cookie values in a bug report.
+
+Once actual audio/video formats appear, restart the daemon and inspect the link
+again in **Grabber**. Direct **Add URL** is for downloadable files, not YouTube
+watch-page HTML. Browser cookies may help with account restrictions, but they do
+not guarantee access or bypass DRM. If extraction still fails, collect the
+extractor version, EJS version, Deno version, and warnings immediately preceding
+the final error. Redact private information before sharing diagnostic output.
+
 ## Troubleshooting
 
 | Problem | Recommended action |
@@ -414,6 +611,8 @@ API credentials, when needed, can be supplied through `SPOTIPY_CLIENT_ID` and
 | `invalid choice: 'web'` | Update the branch containing the web frontend, then run `uv sync`. |
 | Login fails | Check the current startup password or configured environment variables. Refresh the login page after restarting the server. |
 | Stale login form or CSRF error | Reload the page to obtain the current server token. Update older versions that reject proxy origins. |
+| `Requested format is not available` / only storyboards | Follow [YouTube maintenance](#keeping-youtube-downloads-working); inspect challenge warnings before changing quality. |
+| Completed file is no longer on disk | The queue points to a missing/moved file. Check its saved path or download it again; this is separate from extractor failure. |
 | Conversion or merging fails | Install FFmpeg and verify it is on the daemon's `PATH`. |
 | YouTube sign-in or bot check | Select the local browser where you are signed in; inspect the diagnostic log. Cookies are not a guaranteed workaround. |
 | Cookie store cannot be read | Check profile/keyring access and try closing the browser. |

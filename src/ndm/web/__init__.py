@@ -119,6 +119,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send("Request too large", 413)
             data = {k: v[-1] for k, v in parse_qs(self.rfile.read(length).decode(), keep_blank_values=True).items()}
             route = urlsplit(self.path).path
+            if route == "/batch":
+                from html import escape
+                result = self.server.call("batch.add", {"urls": data.get("urls", ""), "start_paused": data.get("paused") == "on"})
+                summary = f"Queued {len(result['tasks'])} downloads; skipped {result['duplicates']} duplicate lines."
+                errors = ''.join(f"<li>Line {item['line']}: {escape(item['error'])}</li>" for item in result['errors'])
+                # Keep only failed URLs in the form so retrying cannot duplicate successes.
+                remaining = "\n".join(item['url'] for item in result['errors'])
+                return self.send(f'<div class="notice">{summary}</div><ul class="error">{errors}</ul><textarea name="urls" rows="10" maxlength="60000" required hx-swap-oob="outerHTML:textarea[name=urls]">{escape(remaining)}</textarea>',
+                                 headers={"HX-Trigger": "queueChanged"})
             if route == "/add":
                 self.server.call("add", {"url": data["url"], "filename": data.get("filename") or None, "start_paused": data.get("paused") == "on"})
             elif route == "/action":

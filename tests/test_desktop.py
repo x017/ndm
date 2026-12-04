@@ -852,3 +852,14 @@ def test_capture_tab_saves_chrome_cookie_selection(tmp_path, monkeypatch):
         desktop.save_options()
         assert client.state["settings"]["cookie_browser"] == "chrome"
         assert client.state["settings"]["firefox_cookies"] is False
+
+
+def test_batch_dialog_renders_native_multiline_input(tmp_path, monkeypatch):
+    LocalClient(tmp_path, monkeypatch)
+    desktop = Desktop(data_dir=tmp_path)
+    desktop.open_dialog('batch')
+    desktop.batch_urls = 'https://example.org/a.zip\nhttps://example.org/b.zip'
+    with ui.SoftwareRenderer() as renderer, ui.UI(width=1280, height=780, renderer=renderer) as ctx:
+        frame(desktop, ctx)
+        assert desktop.dialog == 'batch'
+        assert 'b.zip' in desktop.batch_urls

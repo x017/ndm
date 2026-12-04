@@ -97,6 +97,26 @@ class DownloadManager:
             index += 1
         return candidate
 
+    def add_batch(self, *, urls: str, start_paused: bool = False) -> dict:
+        """Queue independent direct URLs; report failures without losing successes."""
+        from .models import BatchDownload
+        command = BatchDownload(urls=urls, start_paused=start_paused)
+        tasks, errors, seen = [], [], set()
+        duplicates = 0
+        for line, raw in enumerate(command.urls.splitlines(), 1):
+            url = raw.strip()
+            if not url:
+                continue
+            if url in seen:
+                duplicates += 1
+                continue
+            seen.add(url)
+            try:
+                tasks.append(self.add(url=url, start_paused=start_paused))
+            except (ValueError, OSError, RuntimeError) as exc:
+                errors.append({"line": line, "url": url, "error": safe_error(exc, self.settings)})
+        return {"tasks": tasks, "errors": errors, "duplicates": duplicates}
+
     def add(self, *, url: str, filename: str | None = None, category: str | None = None,
             connections: int | None = None, start_paused: bool = False,
             source: str = "manual", dedupe: bool = True) -> dict:

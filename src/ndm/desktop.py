@@ -195,6 +195,8 @@ class Desktop:
         self.diagnostics_env: dict = {}
         self.diagnostics_check: list[dict] = []
         self.exit_after_stop = False
+        self.batch_urls = ""
+        self.batch_busy = False
         self.url = ""
         self.filename = ""
         self.start_paused = False
@@ -738,6 +740,8 @@ class Desktop:
         with ctx.menu_bar():
             with ctx.menu_bar_menu("File", mnemonic="F") as menu:
                 if menu:
+                    if ctx.menu_item("Batch URLs…", icon=ui.Icon.PLUS):
+                        self.open_dialog("batch")
                     if ctx.menu_item("Add URL…", icon=ui.Icon.PLUS, shortcut="Ctrl+N"):
                         self.open_dialog("add")
                     if ctx.menu_item("Paste URL from clipboard", icon=ui.Icon.CLIPBOARD, shortcut="Ctrl+V"):
@@ -1317,6 +1321,8 @@ class Desktop:
     def _dialogs(self, ctx: ui.UI, state: dict) -> None:
         if self.dialog == "add":
             self._add_dialog(ctx)
+        elif self.dialog == "batch":
+            self._batch_dialog(ctx)
         elif self.dialog == "spotify":
             self._spotify_dialog(ctx, state)
         elif self.dialog == "media":
@@ -1366,6 +1372,42 @@ class Desktop:
                                 self.dialog = ""
                 if not dialog.open:
                     self.dialog = ""
+
+    def _batch_dialog(self, ctx: ui.UI) -> None:
+        with ctx.dialog("Batch downloads", True, width=670) as dialog:
+            if dialog:
+                ctx.text("Paste up to 100 direct HTTP(S) URLs, one per line. Duplicate lines are skipped.", size=12)
+                self.batch_urls = ctx.textarea("batch_urls", self.batch_urls, width=ui.FILL, height=240,
+                                               max_bytes=60000, label="Download URLs")
+                self.start_paused = ctx.checkbox("Add to queue without starting", self.start_paused)
+                ctx.text("For Spotify albums/playlists, use Spotify instead.", size=11)
+                self._error_in_dialog(ctx)
+                with ctx.dialog_footer():
+                    if ctx.button("Close", disabled=self.batch_busy):
+                        self.dialog = ""
+                    if ctx.button("Queuing…" if self.batch_busy else "Queue downloads",
+                                  variant=ui.ButtonVariant.PRIMARY, disabled=self.batch_busy):
+                        self.queue_batch()
+            if not dialog.open and not self.batch_busy:
+                self.dialog = ""
+
+    def queue_batch(self) -> None:
+        if self.batch_busy:
+            return
+        self.batch_busy = True
+        def done(result):
+            self.batch_busy = False
+            self.batch_urls = "\n".join(item["url"] for item in result["errors"])
+            self.error = "\n".join(f"Line {item['line']}: {item['error']}" for item in result["errors"])
+            self.notice = f"Queued {len(result['tasks'])} downloads; skipped {result['duplicates']} duplicate lines."
+            if not result["errors"]:
+                self.dialog = ""
+            self.refresh()
+        def failed(exc):
+            self.batch_busy = False
+            self.error = safe_error(exc, self.state.get("settings", {}))
+        self.runner.submit(self.call, "batch.add", {"urls": self.batch_urls, "start_paused": self.start_paused},
+                           timeout=300, on_done=done, on_error=failed)
 
     def _add_dialog(self, ctx: ui.UI) -> None:
         with ctx.dialog("Add New Download", True, width=590) as dialog:
